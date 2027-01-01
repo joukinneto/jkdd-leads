@@ -21,6 +21,7 @@ const T = {
   "I'm on it": ["Eu cuido", "Yo lo atiendo"], "Another person already took this one.": ["Outra pessoa já pegou este.", "Otra persona ya tomó este."],
   "New lead waiting for the first contact.": ["Lead novo esperando o primeiro contato.", "Lead nuevo esperando el primer contacto."],
   "The same person asked again.": ["A mesma pessoa pediu de novo.", "La misma persona pidió de nuevo."],
+  "This lead was reopened.": ["Este lead foi reaberto.", "Este lead fue reabierto."],
   "Search by name, phone, email or service": ["Buscar por nome, telefone, e-mail ou serviço", "Buscar por nombre, teléfono, correo o servicio"],
   "All": ["Todos", "Todos"], "Open": ["Abertos", "Abiertos"],
   "New": ["Novo", "Nuevo"], "Contacted": ["Contatado", "Contactado"], "Qualified": ["Qualificado", "Calificado"],

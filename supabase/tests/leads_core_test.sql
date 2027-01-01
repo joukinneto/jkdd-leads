@@ -44,6 +44,9 @@ select public.t_err(format('select leads_set_status(%L, %L)', :'poor', 'DISQUALI
 select public.t_ok((select status='QUALIFIED' from leads_set_status(:'lead','QUALIFIED')), 'qualifies after contact');
 select public.t_ok((select status='HANDED_OFF' from leads_hand_off(:'lead','Wants a visit')), 'hands off to CRM');
 select public.t_ok((select count(*)=0 from leads_tasks where lead_id=:'lead' and status='pending'), 'handoff closes the queue');
+select public.t_ok((select status='QUALIFIED' and handed_off_at is null from leads_set_status(:'lead','QUALIFIED')), 'takes the lead back before the CRM accepts');
+select public.t_ok((select count(*)=1 from leads_tasks where lead_id=:'lead' and status='pending' and reason='This lead was reopened.'), 'a reopened lead returns to the queue');
+select public.leads_hand_off(:'lead','Wants a visit');
 select public.t_ok((select count(*)=1 and min(notes)='Wants a visit' from leads_handoff_queue(:A)), 'CRM sees the handed off lead');
 select public.leads_accept_handoff(:'lead','00000000-0000-0000-0000-00000000c001');
 select public.leads_accept_handoff(:'lead','00000000-0000-0000-0000-00000000c001');

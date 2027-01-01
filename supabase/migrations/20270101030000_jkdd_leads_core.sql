@@ -392,6 +392,9 @@ begin
   where id = l.id returning * into l;
   if p_status = 'DISQUALIFIED' then
     update public.leads_tasks set status = 'cancelled', completed_at = now(), completed_by = auth.uid() where lead_id = l.id and status = 'pending';
+  elsif v_from in ('HANDED_OFF','DISQUALIFIED') then -- closing cancelled the tasks, so reopening puts the lead back in the queue
+    insert into public.leads_tasks (company_id, lead_id, kind, reason, priority, due_at)
+    values (l.company_id, l.id, 'FOLLOW_UP', 'This lead was reopened.', 70, now());
   end if;
   perform private.leads_log(l, 'status.changed', jsonb_strip_nulls(jsonb_build_object('from', v_from, 'to', p_status, 'reason', v_reason)));
   return l;

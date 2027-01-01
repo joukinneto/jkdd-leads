@@ -104,19 +104,10 @@ const PAGES = {
   },
 
   async leads() {
-    let q = mine("leads_records").order("created_at", { ascending: false }).limit(200);
-    if (state.filter === "open") q = q.in("status", ["NEW", "CONTACTED", "QUALIFIED"]);
-    else if (state.filter !== "all") q = q.eq("status", state.filter);
-    const word = state.search.replace(/[%_,()"\\*]/g, " ").trim();
-    const digits = word.replace(/\D/g, "");
-    if (word) q = q.or([`name.ilike.*${word}*`, `email.ilike.*${word}*`, `service.ilike.*${word}*`, `lead_code.ilike.*${word}*`, ...(digits.length >= 3 ? [`phone.ilike.*${digits}*`] : [])].join(","));
-    const rows = await read(q);
     return html`${head(t("Leads"), newButton())}
       <form class="filters" data-form="search"><input name="q" type="search" value="${state.search}" placeholder="${t("Search by name, phone, email or service")}" aria-label="${t("Search by name, phone, email or service")}">
       <select name="status" aria-label="Status">${options({ open: "Open", all: "All", ...STATUS }, state.filter)}</select></form>
-      <section class="card">${rows.length ? html`<ul class="list">${rows.map((l) => html`<li><div class="who"><a href="#/lead/${l.id}">${l.name}</a>
-        <div class="small">${[l.service, l.location].filter(Boolean).join(" · ")}</div><div class="muted small">${[l.lead_code, phone(l.phone) || l.email, t(SOURCE[l.source])].filter(Boolean).join(" · ")}</div></div>
-        <div>${bandPill(l)} <span class="pill">${t(STATUS[l.status])}</span></div></li>`)}</ul>` : html`<p class="muted">${t(word ? "No lead matches this search." : "No leads here yet.")}</p>`}</section>`;
+      <section class="card" id="found">${await foundLeads()}</section>`;
   },
 
   async new() { return html`${head(t("New lead"))}${leadForm({ source: "phone" }, "create")}`; },
@@ -141,7 +132,7 @@ const PAGES = {
         ${edit && open ? html`<div id="editor" hidden>${leadForm(l, "update")}</div>` : ""}
       </div><div>
         ${edit ? nextStep(l) : ""}
-        ${tasks.length ? html`<section class="card"><h2>${t("Coming up")}</h2>${tasks.map((x) => html`<p>${t(x.reason)}<br><span class="muted small">${dateTime(x.due_at)}</span></p>`)}</section>` : ""}
+        ${tasks.length ? html`<section class="card"><h2>${t("Coming up")}</h2>${tasks.map((x) => html`<p>${t(x.reason)}<br><span class="muted small">${dateTime(x.due_at)}${x.lease_owner && new Date(x.lease_until) > Date.now() ? " · " + t(x.lease_owner === state.user.id ? "You are on it" : "Someone is on it") : ""}</span></p>`)}</section>` : ""}
         <section class="card"><h2>${t("Why this score")}</h2><table><tbody>${l.score_reasons.map((r) => html`<tr><td>${t(r.key)}</td><td class="n">+${r.points}</td></tr>`)}</tbody></table></section>
         <section class="card"><h2>${t("History")}</h2><ul class="list">${events.map((e) => html`<li><div class="who"><b>${t(EVENT[e.event_type] || e.event_type)}</b><div class="small">${eventText(e)}</div><div class="muted small">${dateTime(e.occurred_at)}</div></div></li>`)}</ul></section>
       </div></div>`;
@@ -180,6 +171,19 @@ const PAGES = {
       <p><a href="./lab/index.html">${t("Practice area (sample data, this browser only)")}</a></p>`;
   }
 };
+
+async function foundLeads() {
+  let q = mine("leads_records").order("created_at", { ascending: false }).limit(200);
+  if (state.filter === "open") q = q.in("status", ["NEW", "CONTACTED", "QUALIFIED"]);
+  else if (state.filter !== "all") q = q.eq("status", state.filter);
+  const word = state.search.replace(/[%_,()"\\*]/g, " ").trim();
+  const digits = word.replace(/\D/g, "");
+  if (word) q = q.or([`name.ilike.*${word}*`, `email.ilike.*${word}*`, `service.ilike.*${word}*`, `lead_code.ilike.*${word}*`, ...(digits.length >= 3 ? [`phone.ilike.*${digits}*`] : [])].join(","));
+  const rows = await read(q);
+  return html`${rows.length ? html`<ul class="list">${rows.map((l) => html`<li><div class="who"><a href="#/lead/${l.id}">${l.name}</a>
+      <div class="small">${[l.service, l.location].filter(Boolean).join(" · ")}</div><div class="muted small">${[l.lead_code, phone(l.phone) || l.email, t(SOURCE[l.source])].filter(Boolean).join(" · ")}</div></div>
+      <div>${bandPill(l)} <span class="pill">${t(STATUS[l.status])}</span></div></li>`)}</ul>` : html`<p class="muted">${t(word ? "No lead matches this search." : "No leads here yet.")}</p>`}`;
+}
 
 function leadForm(l, mode) {
   return html`<form class="card" data-form="${mode}" data-id="${l.id || ""}"><div class="fields">
@@ -233,7 +237,11 @@ const FORMS = {
     if (error) return login(t(error.status && error.status < 500 ? "Email or password is not correct." : "Could not load your leads."));
     state.user = data.user; await start();
   },
-  async search(f) { state.search = f.q; state.filter = f.status; await draw(); },
+  async search(f) { // replaces only the list, so the person can keep typing
+    state.search = f.q; state.filter = f.status;
+    const turn = ++drawing, rows = await foundLeads();
+    if (turn === drawing) document.getElementById("found").innerHTML = rows;
+  },
   async create(f) {
     const r = await call("leads_create", { p_company_id: state.company.company_id, p_lead: f });
     toast(t(r.duplicate ? "This person was already registered. Opened the existing lead." : "Lead saved.")); go("lead/" + r.lead_id);
