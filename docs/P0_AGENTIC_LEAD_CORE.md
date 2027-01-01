@@ -6,6 +6,8 @@ Production: 🔒 UNTOUCHED
 Budget target: US$ 0  
 Upstream architecture reference: `trycompai/crm` (MIT)
 
+> **2027-01-01:** the shared, server-side version of this contract is in `supabase/migrations/`. The browser engine in `p0/` now serves only the practice area in `lab/`.
+
 ## 1. Mission
 
 Build the smallest agentic CRM core required to run and measure the JKDD Finish & Remodeling pilot without replacing JKDD Leads or importing a second CRM.
